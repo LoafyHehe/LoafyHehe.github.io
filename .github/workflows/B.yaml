@@ -1,4 +1,4 @@
-name: Build Project
+name: Build React Website
 
 on:
   workflow_dispatch:
@@ -21,10 +21,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
       - name: Install Dependencies
         run: npm install
 
-      - name: Build Project
+      - name: Build React Website
         run: npm run build
