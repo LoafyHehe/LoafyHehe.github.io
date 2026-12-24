@@ -1,0 +1,113 @@
+name: Unzip and Upload Files
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'CXSrc.zip'
+
+permissions:
+  contents: write
+
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Main Branch
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          lfs: true
+          fetch-depth: 0
+
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y unzip
+
+      - name: Validate and Extract ZIP
+        run: |
+          if [ ! -f "CXSrc.zip" ]; then
+            echo "ERROR: CXSrc.zip not found!"
+            exit 1
+          fi
+
+          unzip -t CXSrc.zip
+          mkdir -p extracted
+          unzip -o CXSrc.zip -d extracted
+
+          echo "Extraction completed!"
+
+      - name: Configure Git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Upload Extracted Files in 20MB Batches
+        run: |
+          python3 << 'PYTHON'
+          import os
+          import subprocess
+
+          folder = "extracted"
+          max_size = 20 * 1024 * 1024
+
+          files = []
+
+          for root, dirs, filenames in os.walk(folder):
+              dirs.sort()
+              for filename in sorted(filenames):
+                  path = os.path.join(root, filename)
+                  files.append(path)
+
+          batch = []
+          batch_size = 0
+          batch_number = 1
+
+          def upload_batch(batch, number):
+              if not batch:
+                  return
+
+              print(f"Uploading batch {number}: {len(batch)} files")
+
+              subprocess.run(
+                  ["git", "add", "--"] + batch,
+                  check=True
+              )
+
+              if subprocess.run(
+                  ["git", "diff", "--cached", "--quiet"]
+              ).returncode != 0:
+
+                  subprocess.run(
+                      ["git", "commit", "-m",
+                       f"Upload extracted files - batch {number}"],
+                      check=True
+                  )
+
+                  subprocess.run(
+                      ["git", "push", "origin", "HEAD:main"],
+                      check=True
+                  )
+
+              print(f"Batch {number} uploaded!")
+
+          for path in files:
+              size = os.path.getsize(path)
+
+              if batch and batch_size + size > max_size:
+                  upload_batch(batch, batch_number)
+                  batch_number += 1
+                  batch = []
+                  batch_size = 0
+
+              batch.append(path)
+              batch_size += size
+
+          upload_batch(batch, batch_number)
+
+          print("All files uploaded successfully!")
+          PYTHON
