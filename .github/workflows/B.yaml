@@ -25,5 +25,8 @@ jobs:
       - name: Install Dependencies
         run: npm install
 
+      - name: Install Missing Radix Dependencies
+        run: npm install @radix-ui/react-separator
+
       - name: Build React Website
         run: npm run build
