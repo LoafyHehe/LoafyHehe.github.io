@@ -36,10 +36,9 @@ jobs:
           fi
 
           unzip -t CXSrc.zip
-          mkdir -p extracted
-          unzip -o CXSrc.zip -d extracted
+          unzip -o CXSrc.zip -d .
 
-          echo "Extraction completed!"
+          echo "Extraction completed directly into repository root!"
 
       - name: Configure Git
         run: |
@@ -52,16 +51,24 @@ jobs:
           import os
           import subprocess
 
-          folder = "extracted"
           max_size = 20 * 1024 * 1024
 
           files = []
 
-          for root, dirs, filenames in os.walk(folder):
-              dirs.sort()
+          for root, dirs, filenames in os.walk("."):
+              dirs[:] = sorted(
+                  d for d in dirs
+                  if d != ".git"
+              )
+
               for filename in sorted(filenames):
                   path = os.path.join(root, filename)
-                  files.append(path)
+
+                  if path in ("./CXSrc.zip", "./.git"):
+                      continue
+
+                  if os.path.isfile(path):
+                      files.append(path)
 
           batch = []
           batch_size = 0
